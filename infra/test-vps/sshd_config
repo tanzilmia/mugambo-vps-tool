@@ -1,0 +1,13 @@
+Port 22
+HostKey /var/lib/mugambo-ssh/ssh_host_ed25519_key
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PubkeyAuthentication no
+PermitEmptyPasswords no
+PermitRootLogin no
+UsePAM yes
+AllowUsers mugambo
+DisableForwarding yes
+PermitTunnel no
+X11Forwarding no
+Subsystem sftp internal-sftp -u 077

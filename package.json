@@ -1,0 +1,31 @@
+{
+  "name": "mugambo",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "packageManager": "pnpm@11.0.5",
+  "engines": { "node": "24.22.1", "pnpm": "11.0.5" },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env scripts/start.mjs dev",
+    "start": "node --env-file-if-exists=.env scripts/start.mjs start",
+    "build": "node --env-file-if-exists=.env scripts/build.mjs",
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.tests.json",
+    "test": "node --test tests/unit/*.test.ts",
+    "test:integration": "node --env-file-if-exists=.env --test tests/integration/*.test.ts",
+    "test:browser": "node --env-file-if-exists=.env node_modules/@playwright/test/cli.js test",
+    "fixture:init": "node scripts/init-fixture.mjs",
+    "fixture:up": "docker compose up --build --detach --wait",
+    "fixture:down": "docker compose down",
+    "fixture:fingerprint": "docker compose exec -T test-vps ssh-keygen -E sha256 -lf /var/lib/mugambo-ssh/ssh_host_ed25519_key.pub",
+    "check": "pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@mugambo/server-ops": "workspace:*",
+    "@mugambo/shared": "workspace:*",
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24.10.0",
+    "@types/ssh2": "1.15.6",
+    "ssh2": "1.17.0",
+    "typescript": "5.9.3"
+  }
+}

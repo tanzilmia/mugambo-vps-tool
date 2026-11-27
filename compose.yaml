@@ -1,0 +1,20 @@
+name: mugambo
+services:
+  test-vps:
+    build: ./infra/test-vps
+    container_name: mugambo-test-vps
+    ports:
+      - "127.0.0.1:2222:22"
+    environment:
+      MUGAMBO_FIXTURE_PASSWORD: ${MUGAMBO_FIXTURE_PASSWORD:?Run pnpm fixture:init first}
+    volumes:
+      - fixture-host-keys:/var/lib/mugambo-ssh
+      - fixture-workspace:/home/mugambo/.mugambo/workspace
+    healthcheck:
+      test: ["CMD", "ssh-keyscan", "-T", "2", "-t", "ed25519", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  fixture-host-keys:
+  fixture-workspace:
