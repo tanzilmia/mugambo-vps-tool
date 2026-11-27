@@ -1,0 +1,30 @@
+name: Checks
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  local-milestones:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.0.5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm fixture:init
+      - run: pnpm fixture:up
+      - run: pnpm test:integration
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:browser
+      - if: always()
+        run: |
+          if test -f .env; then
+            docker compose down --volumes
+          fi

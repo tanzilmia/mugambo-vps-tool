@@ -1,0 +1,11 @@
+{
+  "name": "@mugambo/api",
+  "private": true,
+  "type": "module",
+  "scripts": { "typecheck": "tsc" },
+  "dependencies": {
+    "@mugambo/server-ops": "workspace:*",
+    "@mugambo/shared": "workspace:*",
+    "fastify": "5.12.8"
+  }
+}

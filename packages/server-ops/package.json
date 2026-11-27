@@ -1,0 +1,12 @@
+{
+  "name": "@mugambo/server-ops",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": { "typecheck": "tsc" },
+  "dependencies": {
+    "@mugambo/shared": "workspace:*",
+    "ipaddr.js": "2.5.0",
+    "ssh2": "1.17.0"
+  }
+}
