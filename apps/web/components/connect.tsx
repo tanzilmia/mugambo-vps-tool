@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Fingerprint, KeyRound, LockKeyhole, Settings2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import type { HostVerification, SavedTarget, SessionView, Target } from "@mugambo/shared";
-import { api, asRequestError, type RequestError } from "./client";
+import { api, asRequestError, RequestError } from "./client";
 import { en } from "./copy";
 import { Failure, Heading, RackGraphic } from "./ui";
 
@@ -11,9 +11,12 @@ export function ConnectPanel({ csrf, saved, onConnected }: { csrf: string; saved
   const [port, setPort] = useState(saved?.port ?? 22);
   const [verification, setVerification] = useState<HostVerification | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [auth, setAuth] = useState<"password" | "key">("password");
   const [error, setError] = useState<RequestError | null>(null);
   const [working, setWorking] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
+  const keyInput = useRef<HTMLTextAreaElement>(null);
+  const passphraseInput = useRef<HTMLInputElement>(null);
   const target: Target = { host, username, port };
 
   async function verify(event: FormEvent<HTMLFormElement>, replacement?: string) {
@@ -34,13 +37,16 @@ export function ConnectPanel({ csrf, saved, onConnected }: { csrf: string; saved
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!verification || !confirmed || !passwordInput.current) return;
-    const password = passwordInput.current.value;
-    passwordInput.current.value = "";
+    if (!verification || !confirmed) return;
+    const credential = auth === "key" ? { privateKey: keyInput.current?.value.trim(), passphrase: passphraseInput.current?.value || undefined }
+      : { password: passwordInput.current?.value };
+    if (passwordInput.current) passwordInput.current.value = "";
+    if (keyInput.current) keyInput.current.value = "";
+    if (passphraseInput.current) passphraseInput.current.value = "";
     setWorking(true);
     setError(null);
     try {
-      onConnected(await api<SessionView>("/connection", { method: "POST", csrf, body: { token: verification.token, verified: confirmed, password } }));
+      onConnected(await api<SessionView>("/connection", { method: "POST", csrf, body: { token: verification.token, verified: confirmed, ...credential } }));
     } catch (cause) {
       setVerification(null);
       setConfirmed(false);
@@ -71,7 +77,7 @@ export function ConnectPanel({ csrf, saved, onConnected }: { csrf: string; saved
                 <summary><Settings2 size={16} aria-hidden /> Advanced settings</summary>
                 <label htmlFor="ssh-port">SSH port</label>
                 <input id="ssh-port" type="number" min={1} max={65535} value={port || ""} onChange={(e) => { setPort(Number(e.target.value)); setError(null); }} required />
-                <p>Only password sign-in is supported in this version.</p>
+                <p>You can choose password or SSH key after verifying the fingerprint.</p>
               </details>
               <button type="submit" className="button primary" disabled={working}>{working ? "Checking…" : "Check server fingerprint"}<ArrowRight size={17} aria-hidden /></button>
             </form>
@@ -79,8 +85,27 @@ export function ConnectPanel({ csrf, saved, onConnected }: { csrf: string; saved
               <p className="body-copy">{verification.known ? "This matches the fingerprint you verified earlier." : "Compare this fingerprint with the one shown by your provider or test fixture. Continue only if they match."}</p>
               <code className="fingerprint">{verification.fingerprint}</code>
               {!verification.known && <label className="checkbox"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> I verified that the fingerprint matches</label>}
-              <label htmlFor="ssh-password">Server password</label>
-              <input id="ssh-password" ref={passwordInput} type="password" autoComplete="off" disabled={!confirmed || working} required />
+              <label htmlFor="ssh-auth">SSH authentication</label>
+              <select id="ssh-auth" className="ssh-auth-select" value={auth} onChange={(event) => setAuth(event.target.value === "key" ? "key" : "password")} disabled={!confirmed || working}>
+                <option value="password">Password</option><option value="key">Private SSH key</option>
+              </select>
+              {auth === "password" ? <>
+                <label htmlFor="ssh-password">Server password</label>
+                <input id="ssh-password" ref={passwordInput} type="password" autoComplete="off" disabled={!confirmed || working} required />
+              </> : <>
+                <label htmlFor="ssh-key-file">Load private key file (optional)</label>
+                <input id="ssh-key-file" type="file" disabled={!confirmed || working} onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  if (file && keyInput.current) {
+                    if (file.size > 6000) { setError(new RequestError("SSH_KEY_INVALID")); return; }
+                    keyInput.current.value = await file.text();
+                  }
+                }} />
+                <label htmlFor="ssh-private-key">Private SSH key</label>
+                <textarea id="ssh-private-key" ref={keyInput} rows={3} maxLength={6000} spellCheck={false} autoComplete="off" disabled={!confirmed || working} required />
+                <label htmlFor="ssh-passphrase">Key passphrase (optional)</label>
+                <input id="ssh-passphrase" ref={passphraseInput} type="password" autoComplete="off" disabled={!confirmed || working} />
+              </>}
               <div className="actions">
                 <button type="button" className="button quiet" disabled={working} onClick={() => { setVerification(null); setConfirmed(false); }}><ArrowLeft size={16} aria-hidden /> Back</button>
                 <button type="submit" className="button primary" disabled={!confirmed || working}>{working ? "Connecting…" : "Connect server"}<ArrowRight size={17} aria-hidden /></button>
@@ -99,7 +124,7 @@ export function ConnectPanel({ csrf, saved, onConnected }: { csrf: string; saved
       </section>
       <aside className="connect-aside">
         <RackGraphic />
-        <div className="privacy-note"><LockKeyhole size={20} aria-hidden /><div><h2>Your password stays private</h2><p>Mugambo uses it once over an encrypted SSH connection and never saves it. Your server’s fingerprint is saved so changes can be detected.</p></div></div>
+        <div className="privacy-note"><LockKeyhole size={20} aria-hidden /><div><h2>Your SSH credentials stay private</h2><p>Mugambo uses your password or key over encrypted SSH and never saves it. Your server’s fingerprint is saved so changes can be detected.</p></div></div>
       </aside>
     </div>
   </>;

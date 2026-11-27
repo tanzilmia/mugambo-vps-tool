@@ -25,7 +25,8 @@ export default defineConfig({
     env: {
       MUGAMBO_WEB_PORT: webPort, MUGAMBO_API_PORT: apiPort, MUGAMBO_OWNER_KEY: key, MUGAMBO_NO_ACCESS_LINK: "1",
       MUGAMBO_DATA_DIR: join(tmpdir(), "mugambo-browser-" + randomBytes(8).toString("hex")),
-      MUGAMBO_TEST_TARGETS: "127.0.0.1:2222",
+      MUGAMBO_TEST_TARGETS: process.env.MUGAMBO_BROWSER_M2 === "1"
+        ? (process.env.MUGAMBO_M2_TEST_TARGETS ?? "127.0.0.1:2222,127.0.0.1:2232") : "127.0.0.1:2222",
       NEXT_TELEMETRY_DISABLED: "1",
     },
     reuseExistingServer: false,

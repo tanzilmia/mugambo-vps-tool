@@ -4,6 +4,7 @@ import { finished } from "node:stream/promises";
 import Fastify, { type FastifyRequest } from "fastify";
 import { AppError, limits, type SessionView, type Target } from "@mugambo/shared";
 import { connectVerified, inspectServer, parseTarget, probeHost, resolveTarget, sftpError, summarize, Workspace } from "@mugambo/server-ops";
+import { deployRoutes } from "./deploy/routes.ts";
 import type { Config } from "./config.ts";
 import { claimRead, dropConnection, equalSecret, exclusive, ownerStore, type Owner } from "./owner.ts";
 import { openTargets } from "./targets.ts";
@@ -107,16 +108,21 @@ export function makeApp(config: Config) {
       if (input.verified !== true || !challenge || challenge.expires <= Date.now() || typeof input.token !== "string" || !equalSecret(challenge.token, input.token)) {
         throw new AppError("VERIFY_FIRST", 409);
       }
-      if (typeof input.password !== "string" || input.password.length < 1 || Buffer.byteLength(input.password) > 1024) {
-        throw new AppError("BAD_REQUEST", 400);
-      }
-      const password = input.password;
+      let credential: Parameters<typeof connectVerified>[3];
+      if (typeof input.password === "string" && input.privateKey === undefined && input.password.length > 0 && Buffer.byteLength(input.password) <= 1024) {
+        credential = input.password;
+      } else if (input.password === undefined && typeof input.privateKey === "string" && Buffer.byteLength(input.privateKey) <= 6000
+        && (input.passphrase === undefined || (typeof input.passphrase === "string" && Buffer.byteLength(input.passphrase) <= 512))) {
+        credential = { privateKey: input.privateKey, passphrase: input.passphrase as string | undefined };
+      } else throw new AppError("BAD_REQUEST", 400);
       delete input.password;
+      delete input.privateKey;
+      delete input.passphrase;
       owner.challenge = null;
       const { target, fingerprint, previous } = challenge;
       const address = await resolveTarget(target, config.testTargets);
       if ((targets.get(target)?.fingerprint ?? null) !== previous) throw hostChanged();
-      const client = await connectVerified(target, address, fingerprint, password);
+      const client = await connectVerified(target, address, fingerprint, credential);
       if (!owners.valid(owner)) {
         client.destroy();
         throw new AppError("OWNER_REQUIRED", 401);
@@ -270,5 +276,6 @@ export function makeApp(config: Config) {
       throw error;
     }
   });
+  deployRoutes(app, config.dataDirectory, ownerOf, owners.valid);
   return app;
 }

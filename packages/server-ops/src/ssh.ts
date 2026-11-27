@@ -50,7 +50,16 @@ export function probeHost(target: Target, address: string): Promise<string> {
   });
 }
 
-export function connectVerified(target: Target, address: string, expected: string, suppliedPassword: string): Promise<Client> {
+export type SshCredential = string | { privateKey: string; passphrase?: string };
+
+export function connectVerified(target: Target, address: string, expected: string, credential: SshCredential): Promise<Client> {
+  const method = typeof credential === "string" ? "password" : "publickey";
+  let key: ReturnType<typeof ssh2.utils.parseKey> | undefined;
+  if (typeof credential !== "string") {
+    key = ssh2.utils.parseKey(credential.privateKey, credential.passphrase);
+    credential = "";
+    if (key instanceof Error || Array.isArray(key) || !key.isPrivateKey()) return Promise.reject(new AppError("SSH_KEY_INVALID", 400));
+  }
   return new Promise((resolve, reject) => {
     const client = new ssh2.Client();
     let tried = false;
@@ -58,7 +67,8 @@ export function connectVerified(target: Target, address: string, expected: strin
     let changed = false;
 
     const fail = (error: AppError) => {
-      suppliedPassword = "";
+      credential = "";
+      key = undefined;
       reject(error);
     };
 
@@ -73,7 +83,8 @@ export function connectVerified(target: Target, address: string, expected: strin
       if (!ready) fail(changed ? new AppError("HOST_KEY_CHANGED", 409) : sshError());
     });
     client.once("ready", () => {
-      suppliedPassword = "";
+      credential = "";
+      key = undefined;
       ready = true;
       resolve(client);
     });
@@ -88,10 +99,13 @@ export function connectVerified(target: Target, address: string, expected: strin
         else if (partial) {
           fail(new AppError("AUTH_UNSUPPORTED", 401));
           return false;
-        } else if (!tried && methods.includes("password")) {
+        } else if (!tried && methods.includes(method)) {
           tried = true;
-          next({ type: "password", username: target.username, password: suppliedPassword });
-          suppliedPassword = "";
+          if (method === "password" && typeof credential === "string") next({ type: "password", username: target.username, password: credential });
+          else if (key && !(key instanceof Error) && !Array.isArray(key)) next({ type: "publickey", username: target.username, key });
+          else return false;
+          credential = "";
+          key = undefined;
         } else return false;
       },
     });

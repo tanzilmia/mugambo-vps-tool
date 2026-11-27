@@ -1,20 +1,22 @@
 "use client";
 
-import { Activity, ArrowRight, Boxes, Cable, Circle, FolderClosed, KeyRound, LayoutDashboard, LogOut, Server, ShieldCheck } from "lucide-react";
+import { Activity, Rocket, ArrowRight, Boxes, Cable, Circle, FolderClosed, KeyRound, LayoutDashboard, LogOut, Server, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Overview, SessionView } from "@mugambo/shared";
 import { api, asRequestError, RequestError } from "./client";
 import { ConnectPanel } from "./connect";
+import { DeployPanel } from "./deploy";
 import { en } from "./copy";
 import { FileManager } from "./files";
 import { ServerOverview } from "./overview";
 import { Failure, Heading, Progress } from "./ui";
 
-type View = { screen: "overview" | "files"; path: string };
+type View = { screen: "overview" | "files" | "deploy"; path: string };
 const firstView: View = { screen: "overview", path: "" };
 function currentView(): View {
   const query = new URLSearchParams(window.location.search);
-  return { screen: query.get("view") === "files" ? "files" : "overview", path: query.get("path") ?? "" };
+  const screen = query.get("view");
+  return { screen: screen === "files" || screen === "deploy" ? screen : "overview", path: query.get(screen === "deploy" ? "project" : "path") ?? "" };
 }
 
 export function Dashboard() {
@@ -71,8 +73,8 @@ export function Dashboard() {
 
   function navigate(screen: View["screen"], path = "") {
     const query = new URLSearchParams();
-    if (screen === "files") query.set("view", screen);
-    if (path) query.set("path", path);
+    if (screen !== "overview") query.set("view", screen);
+    if (path) query.set(screen === "deploy" ? "project" : "path", path);
     window.history.pushState(null, "", `/${query.size ? "?" + query.toString() : ""}`);
     setView({ screen, path });
   }
@@ -131,10 +133,11 @@ export function Dashboard() {
         {connected ? <>
           <button type="button" className="nav-item" aria-current={activeView === "overview" ? "page" : undefined} disabled={working} onClick={() => navigate("overview")}><LayoutDashboard size={18} aria-hidden />{en.overview}<span className="nav-index">01</span></button>
           <button type="button" className="nav-item" aria-current={activeView === "files" ? "page" : undefined} disabled={working} onClick={() => navigate("files")}><FolderClosed size={18} aria-hidden />{en.files}<span className="nav-index">02</span></button>
+          <button type="button" className="nav-item" aria-current={activeView === "deploy" ? "page" : undefined} disabled={working} onClick={() => navigate("deploy")}><Rocket size={18} aria-hidden />Deploy<span className="nav-index">03</span></button>
         </> : <span className="nav-item" aria-current="page"><Cable size={18} aria-hidden />{en.connect}<span className="nav-index">01</span></span>}
       </nav>
-      <div className="later"><Activity size={16} aria-hidden /><div><strong>{en.coming}</strong><span>Projects, deploys and domains</span></div></div>
-      <div className="sidebar-meta"><Circle size={10} aria-hidden /> <span>{en.local}</span><strong>M0–M1</strong></div>
+      <div className="later"><Activity size={16} aria-hidden /><div><strong>{en.coming}</strong><span>Domains and HTTPS</span></div></div>
+      <div className="sidebar-meta"><Circle size={10} aria-hidden /> <span>{en.local}</span><strong>M0–M2</strong></div>
     </aside>
     <div className="body-shell">
       <header className="topbar">
@@ -163,7 +166,8 @@ export function Dashboard() {
           <Failure error={error} />
           <FileManager csrf={session.csrf} target={session.connected} path={view.path} maxBytes={session.maxFileBytes}
             navigate={(path) => navigate("files", path)} onGone={onGone} />
-        </> : <ServerOverview data={overview} error={error} working={working} refresh={() => void refresh()} openFiles={() => navigate("files")} initialize={() => void initialize()} />}
+        </> : activeView === "deploy" ? <DeployPanel csrf={session.csrf} selected={view.path} pick={(id) => navigate("deploy", id)} onGone={onGone} />
+          : <ServerOverview data={overview} error={error} working={working} refresh={() => void refresh()} openFiles={() => navigate("files")} initialize={() => void initialize()} />}
         <footer><ShieldCheck size={15} aria-hidden /> Local dashboard · Passwords are not stored</footer>
       </main>
     </div>

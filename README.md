@@ -1,6 +1,6 @@
 # Mugambo Server Toolkit
 
-Mugambo is a local, visual control panel for a Linux server. The first milestone lets one owner verify a server’s identity, connect over SSH, check readiness, and manage files in a dedicated server workspace. It does not deploy apps or install Docker yet.
+Mugambo is a local, visual control panel for a Linux server. One owner can verify a server’s identity, connect over SSH, check readiness, and manage files in a dedicated workspace. On a supported Ubuntu VM or VPS, **Deploy** can build a public GitHub Next.js or Node.js app and open a private local preview.
 
 ## Start with the local test server
 
@@ -23,6 +23,10 @@ pnpm dev
 
 For a production-mode local build, use `pnpm build` followed by `pnpm start`. The web and API both listen on IPv4 loopback. Do not put this milestone behind a public listener.
 
+## Deploy and run an app
+
+Connect to a supported Ubuntu 24.04 VM or VPS with SSH, then open **Deploy**. If Docker is missing and your account already has admin access, review the setup before applying it. Once ready, inspect a public npm-based GitHub repository, review the exact commit, deploy it, and choose **Open preview** after the health check passes. The file-management fixture above cannot deploy apps. See the [deployment walkthrough and validation commands](docs/deployment.md).
+
 ## Verify
 
 ```sh
@@ -41,9 +45,10 @@ pnpm test:browser
 
 | Target | M0–M1 | Deploy, DNS and HTTPS |
 | --- | --- | --- |
-| Ubuntu 24.04 arm64 container, Docker Desktop on Apple Silicon | Verified locally | Not a valid environment for those checks |
+| Ubuntu 24.04 arm64 container, Docker Desktop on Apple Silicon | Verified locally | Not a deployment, DNS or TLS target |
 | Ubuntu 24.04 amd64 | CI is configured for amd64. Not verified in this local run. | Not verified |
-| Disposable Ubuntu VM or VPS with real Docker Engine | Not verified on a real VPS | Required for M2. Public DNS and TLS require the M3 VPS. |
+| Ubuntu 24.04 arm64 VM with Docker Engine and Buildx | Verified locally | M2 deploy and preview verified on a local VM. Public DNS and TLS are M3. |
+| Public VPS | Not verified in this local run | Docker setup, deploy and preview were tested on a real local VM, not a public VPS. |
 
 ## Fixture, troubleshooting and removal
 

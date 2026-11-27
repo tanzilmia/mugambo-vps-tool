@@ -4,7 +4,10 @@
   "type": "module",
   "version": "0.1.0",
   "packageManager": "pnpm@11.0.5",
-  "engines": { "node": "24.22.1", "pnpm": "11.0.5" },
+  "engines": {
+    "node": "24.22.1",
+    "pnpm": "11.0.5"
+  },
   "scripts": {
     "dev": "node --env-file-if-exists=.env scripts/start.mjs dev",
     "start": "node --env-file-if-exists=.env scripts/start.mjs start",
@@ -17,7 +20,8 @@
     "fixture:up": "docker compose up --build --detach --wait",
     "fixture:down": "docker compose down",
     "fixture:fingerprint": "docker compose exec -T test-vps ssh-keygen -E sha256 -lf /var/lib/mugambo-ssh/ssh_host_ed25519_key.pub",
-    "check": "pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "test:deploy": "node --env-file-if-exists=.env --test tests/m2/*.test.ts"
   },
   "devDependencies": {
     "@mugambo/server-ops": "workspace:*",
